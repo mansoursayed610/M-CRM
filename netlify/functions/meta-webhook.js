@@ -61,14 +61,15 @@ async function handleLead(pageId, leadId, formId, createdTime) {
   const name = pick(fd, ['full_name']) || [first, last].filter(Boolean).join(' ') || pick(fd, ['name']) || 'Meta Lead';
   const phone = pick(fd, ['phone']);
   const email = pick(fd, ['email']);
-  const extra = fd.filter((f) => !/(name|phone|email)/i.test(f.name || '')).map((f) => `${f.name}: ${(f.values || []).join(', ')}`).join(' | ');
+  const extra = fd.filter((f) => !/(name|phone|email)/i.test(f.name || '')).map((f) => `${f.name}: ${(f.values || []).map((v) => String(v).replace(/[<>]/g,' ')).join(', ')}`).join(' | ');
+  const clean = (s) => String(s || '').replace(/[<>]/g, ' ').trim();
   const at = new Date().toISOString();
   await fs(`/tenants/${t.id}/clients?documentId=meta_${leadId}`, 'POST', {
     fields: {
-      name: str(name), phone: str(phone), email: str(email), status: str('fresh'), source: str('Meta Ads'),
+      name: str(clean(name)), phone: str(clean(phone)), email: str(clean(email)), status: str('fresh'), source: str('Meta Ads'),
       assigned: str(''), budget: str(''), followup: str(''), nextdate: str(''),
       campaign: str(lead.campaign_name || ''), adName: str(lead.ad_name || ''), metaLeadId: str(leadId), metaFormId: str(formId || lead.form_id || ''),
-      notes: { arrayValue: { values: extra ? [{ mapValue: { fields: { text: str(extra), by: str('Meta'), at: str(at) } } }] : [] } },
+      notes: { arrayValue: { values: extra ? [{ mapValue: { fields: { txt: str(extra), by: str('Meta'), date: str(new Date().toLocaleDateString('ar-EG')) } } }] : [] } },
       createdAt: { timestampValue: createdTime ? new Date(createdTime * 1000).toISOString() : at }
     }
   }).catch((e) => { if (!/409/.test(String(e))) throw e; });
