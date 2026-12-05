@@ -5,31 +5,18 @@ const VERIFY_TOKEN = process.env.META_VERIFY_TOKEN;
 const APP_SECRET = process.env.META_APP_SECRET;
 const GRAPH = 'https://graph.facebook.com/v19.0';
 
-let sa = null;
-function getSA() {
-  if (!sa) {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-    if (!raw) throw new Error('missing service account');
-    sa = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
-  }
-  return sa;
-}
+const API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyD7j3wvaf41JZUvx0FP2y1ZlGilZbTVowg';
 let tok = { v: null, exp: 0 };
 async function accessToken() {
   if (tok.v && Date.now() < tok.exp - 60000) return tok.v;
-  const s = getSA();
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const head = b64({ alg: 'RS256', typ: 'JWT' });
-  const claim = b64({ iss: s.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
-  const sig = crypto.createSign('RSA-SHA256').update(head + '.' + claim).sign(s.private_key).toString('base64url');
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=' + head + '.' + claim + '.' + sig
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + API_KEY, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', referer: 'https://mansoursayed610.github.io/' },
+    body: JSON.stringify({ email: process.env.WEBHOOK_EMAIL, password: process.env.WEBHOOK_PASSWORD, returnSecureToken: true })
   });
   const j = await r.json();
-  if (!j.access_token) throw new Error('token error');
-  tok = { v: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  if (!j.idToken) throw new Error('webhook sign-in failed');
+  tok = { v: j.idToken, exp: Date.now() + Number(j.expiresIn || 3600) * 1000 };
   return tok.v;
 }
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
